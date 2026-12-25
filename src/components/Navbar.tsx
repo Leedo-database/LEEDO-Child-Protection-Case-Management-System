@@ -55,7 +55,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     setSelectedChildId,
     language,
     toggleLanguage,
-    t
+    t,
+    isHrOrKantaUser
   } = useApp();
 
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
@@ -77,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (notif.type === 'NEW_RESCUE_VERIFICATION' && isCoordinator) return true;
     if (notif.targetRole && notif.targetRole === currentUser?.role) return true;
     if (notif.targetDesignation && currentUser?.designation && notif.targetDesignation.toLowerCase().includes(currentUser.designation.toLowerCase())) return true;
-    if (currentUser?.role === 'Super Admin' || currentUser?.designation?.includes('Kanta') || currentUser?.email === 'leedo.kanta@gmail.com') return true;
+    if (currentUser?.role === 'Super Admin' || isHrOrKantaUser) return true;
     return false;
   });
 

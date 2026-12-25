@@ -1,10 +1,621 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // LEEDO Child Protection, Rescue & Case Management System
-    // Collections: users, children, susSessions, shelters, auditLogs
+    // =========================================================================
+    // Default-Deny Safety Net: Block all unspecified paths and subcollections
+    // =========================================================================
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Validation Primitives
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNum(val) {
+      return val is int || val is float;
+    }
+
+    function isReqStr(data, key, minLen, maxLen) {
+      return (key in data) && data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (isNum(data[key]) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isOptList(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is list && data[key].size() <= maxLen);
+    }
+
+    function isOptMap(data, key) {
+      return !(key in data) || data[key] == null || data[key] is map;
+    }
+
+    // =========================================================================
+    // Entity Validation Helpers (Blueprint-Synchronized)
+    // =========================================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role'])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'role', 'employeeId', 'designation', 'department',
+          'assignedShelter', 'assignedArea', 'assignedAreas', 'avatarUrl', 'phone',
+          'password', 'hasCustomPassword', 'status', 'joinedDate', 'notes',
+          'resignationReason', 'permissions'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'name', 1, 150)
+        && isReqStr(data, 'email', 0, 200)
+        && isReqStr(data, 'role', 1, 64)
+        && data.role in [
+          'Super Admin',
+          'Head Office Staff',
+          'Program Coordinator',
+          'Field Officer / Case Worker',
+          'Shelter Staff',
+          'Peace Home Staff',
+          'Rescue Worker / SUS Staff',
+          'Rescue Worker / Outpost Staff'
+        ]
+        && isOptStr(data, 'employeeId', 64)
+        && isOptStr(data, 'designation', 150)
+        && isOptStr(data, 'department', 150)
+        && isOptStr(data, 'assignedShelter', 150)
+        && isOptStr(data, 'assignedArea', 200)
+        && isOptList(data, 'assignedAreas', 30)
+        && isOptStr(data, 'avatarUrl', 950000)
+        && isOptStr(data, 'phone', 60)
+        && isOptStr(data, 'password', 128)
+        && isOptBool(data, 'hasCustomPassword')
+        && (!( 'status' in data) || data.status == null || data.status in ['Active', 'Resigned / Terminated', 'On Leave'])
+        && isOptStr(data, 'joinedDate', 40)
+        && isOptStr(data, 'notes', 2000)
+        && isOptStr(data, 'resignationReason', 1000)
+        && isOptMap(data, 'permissions');
+    }
+
+    function isValidChild(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'gender', 'estimatedAge', 'nationality', 'rescueDate',
+          'rescueLocation', 'area', 'rescuedBy', 'reasonForRescue', 'policeInvolvement',
+          'shelterName', 'assignedCaseWorker', 'currentShelterStatus', 'caseStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'nickname', 'gender', 'dateOfBirth', 'estimatedAge',
+          'nationality', 'addressIfKnown', 'photoUrl', 'rescuePhotoUrl',
+          'identificationInfo', 'disabilityOrSpecialNeeds', 'educationInformation',
+          'otherImportantInfo', 'rescueDate', 'rescueTime', 'rescueLocation', 'area',
+          'rescueTeam', 'rescuedBy', 'reasonForRescue', 'conditionAtRescue',
+          'immediateProtectionNeeds', 'policeInvolvement', 'gdNumber', 'gdDate',
+          'policeStation', 'gdCopyUrl', 'psychologicalFirstAid', 'initialAssessment',
+          'shelterName', 'admissionDate', 'shelterAdmissionDate', 'admissionTime',
+          'assignedCaseWorker', 'roomOrBed', 'bedNumber', 'currentShelterStatus',
+          'healthStatusUponAdmission', 'clothingProvided', 'hygieneKitProvided',
+          'dailyNeedsProvided', 'caseStatus', 'healthRecords', 'counselingRecords',
+          'familyTracing', 'familyInfo', 'reintegration', 'postReintegrationFollowUps',
+          'referral', 'referralFollowUps', 'thirdPartyReferral', 'leftWithoutNotice',
+          'peaceHomeProgressRecords', 'peaceHomeDeparture',
+          'isTransitionedToGeneralLife', 'caseNotes', 'documents', 'timeline',
+          'faceDescriptor', 'rescueHistory', 'createdAt', 'updatedAt', 'isArchived'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'name', 1, 200)
+        && isOptStr(data, 'nickname', 150)
+        && isReqStr(data, 'gender', 1, 20)
+        && data.gender in ['Male', 'Female', 'Other']
+        && isOptStr(data, 'dateOfBirth', 40)
+        && isNum(data.estimatedAge) && data.estimatedAge >= 0 && data.estimatedAge <= 30
+        && isReqStr(data, 'nationality', 1, 100)
+        && isOptStr(data, 'addressIfKnown', 500)
+        && isOptStr(data, 'photoUrl', 950000)
+        && isOptStr(data, 'rescuePhotoUrl', 950000)
+        && isOptStr(data, 'identificationInfo', 1000)
+        && isOptStr(data, 'disabilityOrSpecialNeeds', 1000)
+        && isOptStr(data, 'educationInformation', 1000)
+        && isOptStr(data, 'otherImportantInfo', 2000)
+        && isReqStr(data, 'rescueDate', 1, 40)
+        && isOptStr(data, 'rescueTime', 40)
+        && isReqStr(data, 'rescueLocation', 1, 300)
+        && isReqStr(data, 'area', 1, 200)
+        && isOptStr(data, 'rescueTeam', 200)
+        && isReqStr(data, 'rescuedBy', 1, 200)
+        && isReqStr(data, 'reasonForRescue', 1, 2000)
+        && isOptStr(data, 'conditionAtRescue', 1000)
+        && isOptStr(data, 'immediateProtectionNeeds', 1000)
+        && data.policeInvolvement is bool
+        && isOptStr(data, 'gdNumber', 120)
+        && isOptStr(data, 'gdDate', 40)
+        && isOptStr(data, 'policeStation', 200)
+        && isOptStr(data, 'gdCopyUrl', 950000)
+        && isOptBool(data, 'psychologicalFirstAid')
+        && isOptMap(data, 'initialAssessment')
+        && isReqStr(data, 'shelterName', 1, 200)
+        && isOptStr(data, 'admissionDate', 40)
+        && isOptStr(data, 'shelterAdmissionDate', 40)
+        && isOptStr(data, 'admissionTime', 40)
+        && isReqStr(data, 'assignedCaseWorker', 1, 200)
+        && isOptStr(data, 'roomOrBed', 150)
+        && isOptStr(data, 'bedNumber', 100)
+        && data.currentShelterStatus in [
+          'Active Resident',
+          'Reintegrated',
+          'Referred',
+          'Left Without Notice',
+          'Transferred',
+          'Temporary Leave'
+        ]
+        && isOptStr(data, 'healthStatusUponAdmission', 500)
+        && isOptBool(data, 'clothingProvided')
+        && isOptBool(data, 'hygieneKitProvided')
+        && isOptBool(data, 'dailyNeedsProvided')
+        && data.caseStatus in [
+          'New Rescue',
+          'Initial Assessment',
+          'Shelter Stay',
+          'Family Tracing',
+          'Family Located',
+          'Family Assessment',
+          'Ready for Reintegration',
+          'Reintegrated',
+          'Government Shelter Referral',
+          'Referral Follow-up',
+          'Transferred to Peace Home',
+          'Peace Home Resident',
+          'Transitioned to General Life (Age 18+)',
+          'Peace Home Departed',
+          'Left Without Notice',
+          'Case Closed',
+          'Transferred'
+        ]
+        && isOptList(data, 'healthRecords', 200)
+        && isOptList(data, 'counselingRecords', 200)
+        && isOptMap(data, 'familyTracing')
+        && isOptMap(data, 'familyInfo')
+        && isOptMap(data, 'reintegration')
+        && isOptList(data, 'postReintegrationFollowUps', 100)
+        && isOptMap(data, 'referral')
+        && isOptList(data, 'referralFollowUps', 100)
+        && isOptMap(data, 'thirdPartyReferral')
+        && isOptMap(data, 'leftWithoutNotice')
+        && isOptList(data, 'peaceHomeProgressRecords', 300)
+        && isOptMap(data, 'peaceHomeDeparture')
+        && isOptBool(data, 'isTransitionedToGeneralLife')
+        && isOptList(data, 'caseNotes', 500)
+        && isOptList(data, 'documents', 200)
+        && isOptList(data, 'timeline', 500)
+        && (!('faceDescriptor' in data) || data.faceDescriptor == null || (
+          data.faceDescriptor is list
+          && data.faceDescriptor.size() <= 256
+          && (data.faceDescriptor.size() == 0 || isNum(data.faceDescriptor[0]))
+        ))
+        && isOptList(data, 'rescueHistory', 100)
+        && isReqStr(data, 'createdAt', 1, 64)
+        && isReqStr(data, 'updatedAt', 1, 64)
+        && isOptBool(data, 'isArchived');
+    }
+
+    function isValidSUSSession(data) {
+      return data.keys().hasAll(['id', 'date', 'area', 'boysCount', 'girlsCount', 'topicsCovered', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'date', 'area', 'facilitator', 'coFacilitator', 'facilitatorName',
+          'coFacilitatorName', 'boysCount', 'girlsCount', 'totalAttendance',
+          'totalChildrenPresent', 'topicsCovered', 'activityCategory', 'activityType',
+          'mealsServed', 'mealProvided', 'mealDescription', 'mealCost', 'mealExpenseBdt',
+          'voucherNumber', 'billVoucherNumber', 'vendorName', 'billVoucherUrl',
+          'billReceiptUrl', 'sessionPhotoUrl', 'vulnerableChildrenIdentified',
+          'rescueReferralNotes', 'notes', 'createdAt', 'createdBy'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'date', 1, 40)
+        && isReqStr(data, 'area', 1, 150)
+        && isOptStr(data, 'facilitator', 200)
+        && isOptStr(data, 'coFacilitator', 200)
+        && isOptStr(data, 'facilitatorName', 200)
+        && isOptStr(data, 'coFacilitatorName', 200)
+        && isNum(data.boysCount) && data.boysCount >= 0 && data.boysCount <= 10000
+        && isNum(data.girlsCount) && data.girlsCount >= 0 && data.girlsCount <= 10000
+        && isOptNum(data, 'totalAttendance', 0, 20000)
+        && isOptNum(data, 'totalChildrenPresent', 0, 20000)
+        && isReqStr(data, 'topicsCovered', 1, 2000)
+        && isOptStr(data, 'activityCategory', 150)
+        && isOptStr(data, 'activityType', 150)
+        && isOptStr(data, 'mealsServed', 300)
+        && isOptBool(data, 'mealProvided')
+        && isOptStr(data, 'mealDescription', 500)
+        && isOptNum(data, 'mealCost', 0, 10000000)
+        && isOptNum(data, 'mealExpenseBdt', 0, 10000000)
+        && isOptStr(data, 'voucherNumber', 120)
+        && isOptStr(data, 'billVoucherNumber', 120)
+        && isOptStr(data, 'vendorName', 200)
+        && isOptStr(data, 'billVoucherUrl', 950000)
+        && isOptStr(data, 'billReceiptUrl', 950000)
+        && isOptStr(data, 'sessionPhotoUrl', 950000)
+        && isOptNum(data, 'vulnerableChildrenIdentified', 0, 10000)
+        && isOptStr(data, 'rescueReferralNotes', 2000)
+        && isOptStr(data, 'notes', 2000)
+        && isReqStr(data, 'createdAt', 1, 64)
+        && isOptStr(data, 'createdBy', 200);
+    }
+
+    function isValidVTCStudent(data) {
+      return data.keys().hasAll([
+          'id', 'admissionNumber', 'name', 'gender', 'age', 'residentialAddress',
+          'livingCondition', 'trade', 'centerLocation', 'admissionDate', 'batchNumber',
+          'assignedInstructor', 'progressLevel', 'attendanceRatePercent', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'admissionNumber', 'name', 'banglaName', 'gender', 'age', 'phone',
+          'guardianName', 'guardianPhone', 'residentialAddress', 'livingCondition',
+          'trade', 'centerLocation', 'admissionDate', 'batchNumber', 'assignedInstructor',
+          'progressLevel', 'attendanceRatePercent', 'monthlyAttendanceCount',
+          'totalClassesHeld', 'toolSupportProvided', 'stipendReceivedBdt', 'photoUrl',
+          'status', 'notes', 'recentAttendance', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'admissionNumber', 1, 100)
+        && isReqStr(data, 'name', 1, 200)
+        && isOptStr(data, 'banglaName', 200)
+        && data.gender in ['Male', 'Female', 'Other']
+        && isNum(data.age) && data.age >= 5 && data.age <= 60
+        && isOptStr(data, 'phone', 60)
+        && isOptStr(data, 'guardianName', 200)
+        && isOptStr(data, 'guardianPhone', 60)
+        && isReqStr(data, 'residentialAddress', 1, 500)
+        && isReqStr(data, 'livingCondition', 1, 150)
+        && isReqStr(data, 'trade', 1, 150)
+        && data.centerLocation in ['Kadamtali Center', 'Inclusive School']
+        && isReqStr(data, 'admissionDate', 1, 40)
+        && isReqStr(data, 'batchNumber', 1, 100)
+        && isReqStr(data, 'assignedInstructor', 1, 200)
+        && data.progressLevel in ['Beginner', 'Intermediate', 'Advanced', 'Certified / Job Ready', 'Dropped Out']
+        && isNum(data.attendanceRatePercent) && data.attendanceRatePercent >= 0 && data.attendanceRatePercent <= 100
+        && isOptNum(data, 'monthlyAttendanceCount', 0, 366)
+        && isOptNum(data, 'totalClassesHeld', 0, 5000)
+        && isOptBool(data, 'toolSupportProvided')
+        && isOptNum(data, 'stipendReceivedBdt', 0, 10000000)
+        && isOptStr(data, 'photoUrl', 950000)
+        && data.status in ['Active Student', 'Completed / Certified', 'Placed in Employment', 'Discontinued']
+        && isOptStr(data, 'notes', 2000)
+        && isOptList(data, 'recentAttendance', 200)
+        && isReqStr(data, 'createdAt', 1, 64);
+    }
+
+    function isValidShelter(data) {
+      return data.keys().hasAll(['id', 'name', 'capacity', 'location', 'inCharge', 'phone', 'establishedDate'])
+        && data.keys().hasOnly([
+          'id', 'name', 'capacity', 'location', 'inCharge', 'phone', 'establishedDate',
+          'isLongTerm', 'isGovtShelter', 'shelterType', 'maxAge', 'description', 'email'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'name', 1, 200)
+        && isNum(data.capacity) && data.capacity >= 0 && data.capacity <= 10000
+        && isReqStr(data, 'location', 1, 300)
+        && isReqStr(data, 'inCharge', 1, 250)
+        && isReqStr(data, 'phone', 1, 100)
+        && isReqStr(data, 'establishedDate', 1, 40)
+        && isOptBool(data, 'isLongTerm')
+        && isOptBool(data, 'isGovtShelter')
+        && isOptStr(data, 'shelterType', 100)
+        && isOptNum(data, 'maxAge', 0, 100)
+        && isOptStr(data, 'description', 2000)
+        && isOptStr(data, 'email', 200);
+    }
+
+    function isValidThirdPartyShelter(data) {
+      return data.keys().hasAll(['id', 'name', 'type', 'location'])
+        && data.keys().hasOnly([
+          'id', 'name', 'type', 'location', 'contactPerson', 'contactPhone',
+          'capacity', 'notes', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isReqStr(data, 'name', 1, 250)
+        && data.type in [
+          'Government Shelter (DSS/MoSW)',
+          'NGO / 3rd Party Safe Home',
+          'Specialized Rehabilitation Center',
+          'Other'
+        ]
+        && isReqStr(data, 'location', 1, 300)
+        && isOptStr(data, 'contactPerson', 200)
+        && isOptStr(data, 'contactPhone', 100)
+        && isOptNum(data, 'capacity', 0, 10000)
+        && isOptStr(data, 'notes', 2000)
+        && isOptStr(data, 'createdAt', 64);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'type', 'title', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'type', 'targetRole', 'targetUserId', 'targetDesignation', 'title',
+          'message', 'childId', 'childName', 'childArea', 'assignedBy', 'assignedByRole',
+          'priority', 'status', 'createdAt', 'assignedAt', 'dueDate'
+        ])
+        && isValidId(data.id)
+        && data.type in ['COUNSELING_TASK', 'NEW_RESCUE_VERIFICATION', 'PASSWORD_ALERT', 'GENERAL']
+        && isOptStr(data, 'targetRole', 100)
+        && isOptStr(data, 'targetUserId', 128)
+        && isOptStr(data, 'targetDesignation', 200)
+        && isReqStr(data, 'title', 1, 300)
+        && isReqStr(data, 'message', 1, 2000)
+        && isOptStr(data, 'childId', 128)
+        && isOptStr(data, 'childName', 200)
+        && isOptStr(data, 'childArea', 200)
+        && isOptStr(data, 'assignedBy', 200)
+        && isOptStr(data, 'assignedByRole', 200)
+        && (!('priority' in data) || data.priority == null || data.priority in ['High', 'Medium', 'Urgent', 'Normal'])
+        && data.status in ['Pending', 'In Progress', 'Verified', 'Completed', 'Dismissed']
+        && isReqStr(data, 'createdAt', 1, 64)
+        && isOptStr(data, 'assignedAt', 64)
+        && isOptStr(data, 'dueDate', 64);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'user', 'role', 'action', 'details'])
+        && data.keys().hasOnly(['id', 'timestamp', 'user', 'userName', 'role', 'userRole', 'action', 'childId', 'details'])
+        && isValidId(data.id)
+        && isReqStr(data, 'timestamp', 1, 64)
+        && isReqStr(data, 'user', 1, 200)
+        && isOptStr(data, 'userName', 200)
+        && isReqStr(data, 'role', 1, 100)
+        && isOptStr(data, 'userRole', 100)
+        && isReqStr(data, 'action', 1, 150)
+        && isOptStr(data, 'childId', 128)
+        && isReqStr(data, 'details', 0, 2000);
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll(['customLogoUrl', 'updatedAt'])
+        && data.keys().hasOnly(['customLogoUrl', 'updatedAt', 'updatedBy'])
+        && isReqStr(data, 'customLogoUrl', 0, 950000)
+        && isReqStr(data, 'updatedAt', 1, 64)
+        && isOptStr(data, 'updatedBy', 200);
+    }
+
+    function isValidSyncMetadata(data) {
+      return data.keys().hasAll(['lastSyncedAt', 'syncedBy', 'syncedByRole'])
+        && data.keys().hasOnly([
+          'lastSyncedAt', 'syncedBy', 'syncedByRole', 'totalChildren', 'totalStaff',
+          'totalSUSSessions', 'totalVTCStudents', 'sheltersCount'
+        ])
+        && isReqStr(data, 'lastSyncedAt', 1, 64)
+        && isReqStr(data, 'syncedBy', 1, 200)
+        && isReqStr(data, 'syncedByRole', 1, 100)
+        && isOptNum(data, 'totalChildren', 0, 1000000)
+        && isOptNum(data, 'totalStaff', 0, 100000)
+        && isOptNum(data, 'totalSUSSessions', 0, 1000000)
+        && isOptNum(data, 'totalVTCStudents', 0, 1000000)
+        && isOptNum(data, 'sheltersCount', 0, 10000);
+    }
+
+    // =========================================================================
+    // System Documents (Connection probe, Branding Settings, Cloud Sync Meta)
+    // =========================================================================
+    match /system/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /system/settings {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidSystemSettings(incoming());
+      allow update: if isValidSystemSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customLogoUrl', 'updatedAt', 'updatedBy']);
+      allow delete: if false;
+    }
+
+    match /system/syncMetadata {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidSyncMetadata(incoming());
+      allow update: if isValidSyncMetadata(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastSyncedAt', 'syncedBy', 'syncedByRole', 'totalChildren', 'totalStaff',
+          'totalSUSSessions', 'totalVTCStudents', 'sheltersCount'
+        ]);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Staff Accounts
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().id == userId;
+      allow update: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().id == existing().id
+        && incoming().id == userId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'role', 'employeeId', 'designation', 'department',
+          'assignedShelter', 'assignedArea', 'assignedAreas', 'avatarUrl', 'phone',
+          'password', 'hasCustomPassword', 'status', 'joinedDate', 'notes',
+          'resignationReason', 'permissions'
+        ]);
+      allow delete: if isValidId(userId);
+    }
+
+    // =========================================================================
+    // Child Protection Case Records
+    // =========================================================================
+    match /children/{childId} {
+      allow get: if isValidId(childId);
+      allow list: if true;
+      allow create: if isValidId(childId)
+        && isValidChild(incoming())
+        && incoming().id == childId;
+      allow update: if isValidId(childId)
+        && isValidChild(incoming())
+        && incoming().id == existing().id
+        && incoming().id == childId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'nickname', 'gender', 'dateOfBirth', 'estimatedAge',
+          'nationality', 'addressIfKnown', 'photoUrl', 'rescuePhotoUrl',
+          'identificationInfo', 'disabilityOrSpecialNeeds', 'educationInformation',
+          'otherImportantInfo', 'rescueDate', 'rescueTime', 'rescueLocation', 'area',
+          'rescueTeam', 'rescuedBy', 'reasonForRescue', 'conditionAtRescue',
+          'immediateProtectionNeeds', 'policeInvolvement', 'gdNumber', 'gdDate',
+          'policeStation', 'gdCopyUrl', 'psychologicalFirstAid', 'initialAssessment',
+          'shelterName', 'admissionDate', 'shelterAdmissionDate', 'admissionTime',
+          'assignedCaseWorker', 'roomOrBed', 'bedNumber', 'currentShelterStatus',
+          'healthStatusUponAdmission', 'clothingProvided', 'hygieneKitProvided',
+          'dailyNeedsProvided', 'caseStatus', 'healthRecords', 'counselingRecords',
+          'familyTracing', 'familyInfo', 'reintegration', 'postReintegrationFollowUps',
+          'referral', 'referralFollowUps', 'thirdPartyReferral', 'leftWithoutNotice',
+          'peaceHomeProgressRecords', 'peaceHomeDeparture',
+          'isTransitionedToGeneralLife', 'caseNotes', 'documents', 'timeline',
+          'faceDescriptor', 'rescueHistory', 'updatedAt', 'isArchived'
+        ]);
+      allow delete: if isValidId(childId);
+    }
+
+    // =========================================================================
+    // School Under the Sky (SUS) Sessions
+    // =========================================================================
+    match /susSessions/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if true;
+      allow create: if isValidId(sessionId)
+        && isValidSUSSession(incoming())
+        && incoming().id == sessionId;
+      allow update: if isValidId(sessionId)
+        && isValidSUSSession(incoming())
+        && incoming().id == existing().id
+        && incoming().id == sessionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'area', 'facilitator', 'coFacilitator', 'facilitatorName',
+          'coFacilitatorName', 'boysCount', 'girlsCount', 'totalAttendance',
+          'totalChildrenPresent', 'topicsCovered', 'activityCategory', 'activityType',
+          'mealsServed', 'mealProvided', 'mealDescription', 'mealCost', 'mealExpenseBdt',
+          'voucherNumber', 'billVoucherNumber', 'vendorName', 'billVoucherUrl',
+          'billReceiptUrl', 'sessionPhotoUrl', 'vulnerableChildrenIdentified',
+          'rescueReferralNotes', 'notes', 'createdBy'
+        ]);
+      allow delete: if isValidId(sessionId);
+    }
+
+    // =========================================================================
+    // Vocational Trade Center (VTC) Students
+    // =========================================================================
+    match /vocationalStudents/{studentId} {
+      allow get: if isValidId(studentId);
+      allow list: if true;
+      allow create: if isValidId(studentId)
+        && isValidVTCStudent(incoming())
+        && incoming().id == studentId;
+      allow update: if isValidId(studentId)
+        && isValidVTCStudent(incoming())
+        && incoming().id == existing().id
+        && incoming().id == studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'admissionNumber', 'name', 'banglaName', 'gender', 'age', 'phone',
+          'guardianName', 'guardianPhone', 'residentialAddress', 'livingCondition',
+          'trade', 'centerLocation', 'admissionDate', 'batchNumber', 'assignedInstructor',
+          'progressLevel', 'attendanceRatePercent', 'monthlyAttendanceCount',
+          'totalClassesHeld', 'toolSupportProvided', 'stipendReceivedBdt', 'photoUrl',
+          'status', 'notes', 'recentAttendance'
+        ]);
+      allow delete: if isValidId(studentId);
+    }
+
+    // =========================================================================
+    // LEEDO Shelters
+    // =========================================================================
+    match /shelters/{shelterId} {
+      allow get: if isValidId(shelterId);
+      allow list: if true;
+      allow create: if isValidId(shelterId)
+        && isValidShelter(incoming())
+        && incoming().id == shelterId;
+      allow update: if isValidId(shelterId)
+        && isValidShelter(incoming())
+        && incoming().id == existing().id
+        && incoming().id == shelterId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'capacity', 'location', 'inCharge', 'phone', 'establishedDate',
+          'isLongTerm', 'isGovtShelter', 'shelterType', 'maxAge', 'description', 'email'
+        ]);
+      allow delete: if isValidId(shelterId);
+    }
+
+    // =========================================================================
+    // Government & Third-Party Referral Shelters (Delete-Protected)
+    // =========================================================================
+    match /thirdPartyShelters/{shelterId} {
+      allow get: if isValidId(shelterId);
+      allow list: if true;
+      allow create: if isValidId(shelterId)
+        && isValidThirdPartyShelter(incoming())
+        && incoming().id == shelterId;
+      allow update: if isValidId(shelterId)
+        && isValidThirdPartyShelter(incoming())
+        && incoming().id == existing().id
+        && incoming().id == shelterId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'type', 'location', 'contactPerson', 'contactPhone',
+          'capacity', 'notes', 'createdAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Staff Task & Counseling Notifications
+    // =========================================================================
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId);
+      allow list: if true;
+      allow create: if isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == notifId;
+      allow update: if isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().id == notifId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'targetRole', 'targetUserId', 'targetDesignation', 'title',
+          'message', 'childId', 'childName', 'childArea', 'assignedBy', 'assignedByRole',
+          'priority', 'status', 'assignedAt', 'dueDate'
+        ]);
+      allow delete: if isValidId(notifId);
+    }
+
+    // =========================================================================
+    // Audit Logs (Strictly Append-Only / Immutable)
+    // =========================================================================
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if false;
+      allow create: if isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId;
+      allow update, delete: if false;
     }
   }
 }

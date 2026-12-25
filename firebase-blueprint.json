@@ -1,152 +1,426 @@
 {
   "entities": {
     "users": {
-      "fields": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "role": { "type": "string" },
-        "assignedShelter": { "type": "string", "optional": true },
-        "assignedArea": { "type": "string", "optional": true },
-        "avatarUrl": { "type": "string", "optional": true },
-        "phone": { "type": "string", "optional": true },
-        "status": { "type": "string" },
-        "joinedDate": { "type": "string", "optional": true },
-        "notes": { "type": "string", "optional": true },
-        "resignationReason": { "type": "string", "optional": true }
+      "title": "StaffUser",
+      "description": "LEEDO staff account, role, branch/area assignment, and permissions.",
+      "type": "object",
+      "required": ["id", "name", "email", "role"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Super Admin",
+            "Head Office Staff",
+            "Program Coordinator",
+            "Field Officer / Case Worker",
+            "Shelter Staff",
+            "Peace Home Staff",
+            "Rescue Worker / SUS Staff",
+            "Rescue Worker / Outpost Staff"
+          ]
+        },
+        "employeeId": { "type": "string", "maxLength": 64 },
+        "designation": { "type": "string", "maxLength": 150 },
+        "department": { "type": "string", "maxLength": 150 },
+        "assignedShelter": { "type": "string", "maxLength": 150 },
+        "assignedArea": { "type": "string", "maxLength": 200 },
+        "assignedAreas": { "type": "array" },
+        "avatarUrl": { "type": "string", "maxLength": 950000 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "password": { "type": "string", "maxLength": 128 },
+        "hasCustomPassword": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Resigned / Terminated", "On Leave"]
+        },
+        "joinedDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "resignationReason": { "type": "string", "maxLength": 1000 },
+        "permissions": { "type": "object" }
       }
     },
     "children": {
-      "fields": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "nickname": { "type": "string", "optional": true },
-        "gender": { "type": "string" },
-        "dateOfBirth": { "type": "string", "optional": true },
+      "title": "ChildCaseRecord",
+      "description": "Unique rescued child case file including biometric descriptor, rescue history, shelter care, health, counseling, tracing, and reintegration.",
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "gender",
+        "estimatedAge",
+        "nationality",
+        "rescueDate",
+        "rescueLocation",
+        "area",
+        "rescuedBy",
+        "reasonForRescue",
+        "policeInvolvement",
+        "shelterName",
+        "assignedCaseWorker",
+        "currentShelterStatus",
+        "caseStatus",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "nickname": { "type": "string", "maxLength": 150 },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"] },
+        "dateOfBirth": { "type": "string", "maxLength": 40 },
         "estimatedAge": { "type": "number" },
-        "nationality": { "type": "string" },
-        "addressIfKnown": { "type": "string", "optional": true },
-        "photoUrl": { "type": "string", "optional": true },
-        "rescuePhotoUrl": { "type": "string", "optional": true },
-        "identificationInfo": { "type": "string", "optional": true },
-        "disabilityOrSpecialNeeds": { "type": "string", "optional": true },
-        "educationInformation": { "type": "string", "optional": true },
-        "otherImportantInfo": { "type": "string", "optional": true },
-        "rescueDate": { "type": "string" },
-        "rescueTime": { "type": "string", "optional": true },
-        "rescueLocation": { "type": "string" },
-        "area": { "type": "string" },
-        "rescueTeam": { "type": "string", "optional": true },
-        "rescuedBy": { "type": "string" },
-        "reasonForRescue": { "type": "string" },
-        "conditionAtRescue": { "type": "string", "optional": true },
-        "immediateProtectionNeeds": { "type": "string", "optional": true },
+        "nationality": { "type": "string", "maxLength": 100 },
+        "addressIfKnown": { "type": "string", "maxLength": 500 },
+        "photoUrl": { "type": "string", "maxLength": 950000 },
+        "rescuePhotoUrl": { "type": "string", "maxLength": 950000 },
+        "identificationInfo": { "type": "string", "maxLength": 1000 },
+        "disabilityOrSpecialNeeds": { "type": "string", "maxLength": 1000 },
+        "educationInformation": { "type": "string", "maxLength": 1000 },
+        "otherImportantInfo": { "type": "string", "maxLength": 2000 },
+        "rescueDate": { "type": "string", "maxLength": 40 },
+        "rescueTime": { "type": "string", "maxLength": 40 },
+        "rescueLocation": { "type": "string", "maxLength": 300 },
+        "area": { "type": "string", "maxLength": 200 },
+        "rescueTeam": { "type": "string", "maxLength": 200 },
+        "rescuedBy": { "type": "string", "maxLength": 200 },
+        "reasonForRescue": { "type": "string", "maxLength": 2000 },
+        "conditionAtRescue": { "type": "string", "maxLength": 1000 },
+        "immediateProtectionNeeds": { "type": "string", "maxLength": 1000 },
         "policeInvolvement": { "type": "boolean" },
-        "gdNumber": { "type": "string", "optional": true },
-        "gdDate": { "type": "string", "optional": true },
-        "policeStation": { "type": "string", "optional": true },
-        "shelterName": { "type": "string" },
-        "shelterAdmissionDate": { "type": "string", "optional": true },
-        "roomOrBed": { "type": "string", "optional": true },
-        "assignedCaseWorker": { "type": "string" },
-        "caseStatus": { "type": "string" },
-        "currentShelterStatus": { "type": "string" },
-        "faceDescriptor": { "type": "array", "optional": true },
-        "rescueHistory": { "type": "array", "optional": true },
+        "gdNumber": { "type": "string", "maxLength": 120 },
+        "gdDate": { "type": "string", "maxLength": 40 },
+        "policeStation": { "type": "string", "maxLength": 200 },
+        "gdCopyUrl": { "type": "string", "maxLength": 950000 },
+        "psychologicalFirstAid": { "type": "boolean" },
+        "initialAssessment": { "type": "object" },
+        "shelterName": { "type": "string", "maxLength": 200 },
+        "admissionDate": { "type": "string", "maxLength": 40 },
+        "shelterAdmissionDate": { "type": "string", "maxLength": 40 },
+        "admissionTime": { "type": "string", "maxLength": 40 },
+        "assignedCaseWorker": { "type": "string", "maxLength": 200 },
+        "roomOrBed": { "type": "string", "maxLength": 150 },
+        "bedNumber": { "type": "string", "maxLength": 100 },
+        "currentShelterStatus": {
+          "type": "string",
+          "enum": [
+            "Active Resident",
+            "Reintegrated",
+            "Referred",
+            "Left Without Notice",
+            "Transferred",
+            "Temporary Leave"
+          ]
+        },
+        "healthStatusUponAdmission": { "type": "string", "maxLength": 500 },
+        "clothingProvided": { "type": "boolean" },
+        "hygieneKitProvided": { "type": "boolean" },
+        "dailyNeedsProvided": { "type": "boolean" },
+        "caseStatus": {
+          "type": "string",
+          "enum": [
+            "New Rescue",
+            "Initial Assessment",
+            "Shelter Stay",
+            "Family Tracing",
+            "Family Located",
+            "Family Assessment",
+            "Ready for Reintegration",
+            "Reintegrated",
+            "Government Shelter Referral",
+            "Referral Follow-up",
+            "Transferred to Peace Home",
+            "Peace Home Resident",
+            "Transitioned to General Life (Age 18+)",
+            "Peace Home Departed",
+            "Left Without Notice",
+            "Case Closed",
+            "Transferred"
+          ]
+        },
+        "healthRecords": { "type": "array" },
+        "counselingRecords": { "type": "array" },
+        "familyTracing": { "type": "object" },
+        "familyInfo": { "type": "object" },
+        "reintegration": { "type": "object" },
+        "postReintegrationFollowUps": { "type": "array" },
+        "referral": { "type": "object" },
+        "referralFollowUps": { "type": "array" },
+        "thirdPartyReferral": { "type": "object" },
+        "leftWithoutNotice": { "type": "object" },
+        "peaceHomeProgressRecords": { "type": "array" },
+        "peaceHomeDeparture": { "type": "object" },
+        "isTransitionedToGeneralLife": { "type": "boolean" },
+        "caseNotes": { "type": "array" },
+        "documents": { "type": "array" },
         "timeline": { "type": "array" },
-        "caseNotes": { "type": "array" }
+        "faceDescriptor": { "type": "array" },
+        "rescueHistory": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "isArchived": { "type": "boolean" }
       }
     },
     "susSessions": {
-      "fields": {
-        "id": { "type": "string" },
-        "date": { "type": "string" },
-        "area": { "type": "string" },
-        "facilitatorName": { "type": "string", "optional": true },
-        "coFacilitatorName": { "type": "string", "optional": true },
-        "facilitator": { "type": "string", "optional": true },
-        "coFacilitator": { "type": "string", "optional": true },
+      "title": "SUSSession",
+      "description": "School Under the Sky daily outreach education and meal support log.",
+      "type": "object",
+      "required": ["id", "date", "area", "boysCount", "girlsCount", "topicsCovered", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 40 },
+        "area": { "type": "string", "maxLength": 150 },
+        "facilitator": { "type": "string", "maxLength": 200 },
+        "coFacilitator": { "type": "string", "maxLength": 200 },
+        "facilitatorName": { "type": "string", "maxLength": 200 },
+        "coFacilitatorName": { "type": "string", "maxLength": 200 },
         "boysCount": { "type": "number" },
         "girlsCount": { "type": "number" },
-        "totalChildrenPresent": { "type": "number", "optional": true },
-        "totalAttendance": { "type": "number", "optional": true },
-        "activityType": { "type": "string", "optional": true },
-        "activityCategory": { "type": "string", "optional": true },
-        "topicsCovered": { "type": "string" },
-        "mealProvided": { "type": "boolean", "optional": true },
-        "mealsServed": { "type": "string", "optional": true },
-        "mealDescription": { "type": "string", "optional": true },
-        "mealExpenseBdt": { "type": "number", "optional": true },
-        "mealCost": { "type": "number", "optional": true },
-        "vendorName": { "type": "string", "optional": true },
-        "billVoucherNumber": { "type": "string", "optional": true },
-        "voucherNumber": { "type": "string", "optional": true },
-        "billReceiptUrl": { "type": "string", "optional": true },
-        "billVoucherUrl": { "type": "string", "optional": true },
-        "sessionPhotoUrl": { "type": "string", "optional": true },
-        "vulnerableChildrenIdentified": { "type": "number", "optional": true },
-        "rescueReferralNotes": { "type": "string", "optional": true },
-        "createdAt": { "type": "string" },
-        "createdBy": { "type": "string", "optional": true }
-      }
-    },
-    "shelters": {
-      "fields": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "capacity": { "type": "number" },
-        "location": { "type": "string" },
-        "inCharge": { "type": "string" },
-        "phone": { "type": "string" },
-        "establishedDate": { "type": "string" },
-        "isLongTerm": { "type": "boolean" },
-        "maxAge": { "type": "number" },
-        "description": { "type": "string" }
-      }
-    },
-    "auditLogs": {
-      "fields": {
-        "id": { "type": "string" },
-        "timestamp": { "type": "string" },
-        "user": { "type": "string" },
-        "role": { "type": "string" },
-        "action": { "type": "string" },
-        "childId": { "type": "string", "optional": true },
-        "details": { "type": "string" }
+        "totalAttendance": { "type": "number" },
+        "totalChildrenPresent": { "type": "number" },
+        "topicsCovered": { "type": "string", "maxLength": 2000 },
+        "activityCategory": { "type": "string", "maxLength": 150 },
+        "activityType": { "type": "string", "maxLength": 150 },
+        "mealsServed": { "type": "string", "maxLength": 300 },
+        "mealProvided": { "type": "boolean" },
+        "mealDescription": { "type": "string", "maxLength": 500 },
+        "mealCost": { "type": "number" },
+        "mealExpenseBdt": { "type": "number" },
+        "voucherNumber": { "type": "string", "maxLength": 120 },
+        "billVoucherNumber": { "type": "string", "maxLength": 120 },
+        "vendorName": { "type": "string", "maxLength": 200 },
+        "billVoucherUrl": { "type": "string", "maxLength": 950000 },
+        "billReceiptUrl": { "type": "string", "maxLength": 950000 },
+        "sessionPhotoUrl": { "type": "string", "maxLength": 950000 },
+        "vulnerableChildrenIdentified": { "type": "number" },
+        "rescueReferralNotes": { "type": "string", "maxLength": 2000 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 200 }
       }
     },
     "vocationalStudents": {
-      "fields": {
-        "id": { "type": "string" },
-        "admissionNumber": { "type": "string" },
-        "name": { "type": "string" },
-        "banglaName": { "type": "string", "optional": true },
-        "gender": { "type": "string" },
+      "title": "VTCStudent",
+      "description": "Vocational Trade Center trainee profile and attendance tracking.",
+      "type": "object",
+      "required": [
+        "id",
+        "admissionNumber",
+        "name",
+        "gender",
+        "age",
+        "residentialAddress",
+        "livingCondition",
+        "trade",
+        "centerLocation",
+        "admissionDate",
+        "batchNumber",
+        "assignedInstructor",
+        "progressLevel",
+        "attendanceRatePercent",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "admissionNumber": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "banglaName": { "type": "string", "maxLength": 200 },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"] },
         "age": { "type": "number" },
-        "phone": { "type": "string", "optional": true },
-        "guardianName": { "type": "string", "optional": true },
-        "guardianPhone": { "type": "string", "optional": true },
-        "residentialAddress": { "type": "string" },
-        "livingCondition": { "type": "string" },
-        "trade": { "type": "string" },
-        "centerLocation": { "type": "string" },
-        "admissionDate": { "type": "string" },
-        "batchNumber": { "type": "string" },
-        "assignedInstructor": { "type": "string" },
-        "progressLevel": { "type": "string" },
+        "phone": { "type": "string", "maxLength": 60 },
+        "guardianName": { "type": "string", "maxLength": 200 },
+        "guardianPhone": { "type": "string", "maxLength": 60 },
+        "residentialAddress": { "type": "string", "maxLength": 500 },
+        "livingCondition": { "type": "string", "maxLength": 150 },
+        "trade": { "type": "string", "maxLength": 150 },
+        "centerLocation": { "type": "string", "enum": ["Kadamtali Center", "Inclusive School"] },
+        "admissionDate": { "type": "string", "maxLength": 40 },
+        "batchNumber": { "type": "string", "maxLength": 100 },
+        "assignedInstructor": { "type": "string", "maxLength": 200 },
+        "progressLevel": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Advanced", "Certified / Job Ready", "Dropped Out"]
+        },
         "attendanceRatePercent": { "type": "number" },
-        "status": { "type": "string" },
-        "notes": { "type": "string", "optional": true },
-        "createdAt": { "type": "string" }
+        "monthlyAttendanceCount": { "type": "number" },
+        "totalClassesHeld": { "type": "number" },
+        "toolSupportProvided": { "type": "boolean" },
+        "stipendReceivedBdt": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 950000 },
+        "status": {
+          "type": "string",
+          "enum": ["Active Student", "Completed / Certified", "Placed in Employment", "Discontinued"]
+        },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "recentAttendance": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "shelters": {
+      "title": "ShelterInfo",
+      "description": "LEEDO transitional and permanent shelter facility directory.",
+      "type": "object",
+      "required": ["id", "name", "capacity", "location", "inCharge", "phone", "establishedDate"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "capacity": { "type": "number" },
+        "location": { "type": "string", "maxLength": 300 },
+        "inCharge": { "type": "string", "maxLength": 250 },
+        "phone": { "type": "string", "maxLength": 100 },
+        "establishedDate": { "type": "string", "maxLength": 40 },
+        "isLongTerm": { "type": "boolean" },
+        "isGovtShelter": { "type": "boolean" },
+        "shelterType": { "type": "string", "maxLength": 100 },
+        "maxAge": { "type": "number" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "email": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "thirdPartyShelters": {
+      "title": "ThirdPartyShelter",
+      "description": "Partner NGO and Government shelter referral directory.",
+      "type": "object",
+      "required": ["id", "name", "type", "location"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Government Shelter (DSS/MoSW)",
+            "NGO / 3rd Party Safe Home",
+            "Specialized Rehabilitation Center",
+            "Other"
+          ]
+        },
+        "location": { "type": "string", "maxLength": 300 },
+        "contactPerson": { "type": "string", "maxLength": 200 },
+        "contactPhone": { "type": "string", "maxLength": 100 },
+        "capacity": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "notifications": {
+      "title": "StaffNotification",
+      "description": "Internal counseling task assignments and rescue verification notifications.",
+      "type": "object",
+      "required": ["id", "type", "title", "message", "status", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["COUNSELING_TASK", "NEW_RESCUE_VERIFICATION", "PASSWORD_ALERT", "GENERAL"]
+        },
+        "targetRole": { "type": "string", "maxLength": 100 },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "targetDesignation": { "type": "string", "maxLength": 200 },
+        "title": { "type": "string", "maxLength": 300 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "childId": { "type": "string", "maxLength": 128 },
+        "childName": { "type": "string", "maxLength": 200 },
+        "childArea": { "type": "string", "maxLength": 200 },
+        "assignedBy": { "type": "string", "maxLength": 200 },
+        "assignedByRole": { "type": "string", "maxLength": 200 },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Urgent", "Normal"] },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "In Progress", "Verified", "Completed", "Dismissed"]
+        },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "assignedAt": { "type": "string", "maxLength": 64 },
+        "dueDate": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "auditLogs": {
+      "title": "AuditEntry",
+      "description": "Immutable append-only operational audit trail log.",
+      "type": "object",
+      "required": ["id", "timestamp", "user", "role", "action", "details"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "user": { "type": "string", "maxLength": 200 },
+        "userName": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "maxLength": 100 },
+        "userRole": { "type": "string", "maxLength": 100 },
+        "action": { "type": "string", "maxLength": 150 },
+        "childId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 2000 }
       }
     },
     "systemSettings": {
-      "fields": {
-        "id": { "type": "string" },
-        "customLogoUrl": { "type": "string", "optional": true },
-        "updatedAt": { "type": "string" },
-        "updatedBy": { "type": "string", "optional": true }
+      "title": "SystemSettings",
+      "description": "Organization-wide branding and logo settings.",
+      "type": "object",
+      "required": ["customLogoUrl", "updatedAt"],
+      "properties": {
+        "customLogoUrl": { "type": "string", "maxLength": 950000 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 }
       }
+    },
+    "systemSyncMetadata": {
+      "title": "SystemSyncMetadata",
+      "description": "Latest cloud synchronization metadata counters.",
+      "type": "object",
+      "required": ["lastSyncedAt", "syncedBy", "syncedByRole"],
+      "properties": {
+        "lastSyncedAt": { "type": "string", "maxLength": 64 },
+        "syncedBy": { "type": "string", "maxLength": 200 },
+        "syncedByRole": { "type": "string", "maxLength": 100 },
+        "totalChildren": { "type": "number" },
+        "totalStaff": { "type": "number" },
+        "totalSUSSessions": { "type": "number" },
+        "totalVTCStudents": { "type": "number" },
+        "sheltersCount": { "type": "number" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/users" },
+      "description": "Staff user accounts and access permissions."
+    },
+    "/children/{childId}": {
+      "schema": { "$ref": "#/entities/children" },
+      "description": "Rescued child profiles, biometrics, rescue history, and case management records."
+    },
+    "/susSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/susSessions" },
+      "description": "School Under the Sky daily outreach session records."
+    },
+    "/vocationalStudents/{studentId}": {
+      "schema": { "$ref": "#/entities/vocationalStudents" },
+      "description": "Vocational Trade Center student enrollment and attendance records."
+    },
+    "/shelters/{shelterId}": {
+      "schema": { "$ref": "#/entities/shelters" },
+      "description": "LEEDO shelter facilities."
+    },
+    "/thirdPartyShelters/{shelterId}": {
+      "schema": { "$ref": "#/entities/thirdPartyShelters" },
+      "description": "Government and partner NGO referral shelter directory."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/notifications" },
+      "description": "Staff counseling tasks and rescue verification alerts."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/auditLogs" },
+      "description": "Immutable operational audit logs."
+    },
+    "/system/settings": {
+      "schema": { "$ref": "#/entities/systemSettings" },
+      "description": "Organization logo and global settings."
+    },
+    "/system/syncMetadata": {
+      "schema": { "$ref": "#/entities/systemSyncMetadata" },
+      "description": "Global cloud synchronization status metadata."
     }
   }
 }

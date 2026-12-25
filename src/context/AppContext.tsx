@@ -252,6 +252,48 @@ if (typeof window !== 'undefined' && localStorage.getItem(DEMO_PURGE_FLAG) !== '
   }
 }
 
+function isKantaAccount(user?: User | null): boolean {
+  if (!user) return false;
+  const id = (user.id || '').trim().toLowerCase();
+  const empId = (user.employeeId || '').trim();
+  const email = (user.email || '').trim().toLowerCase();
+  return id === 'emp-1002' || empId === '1002' || email === 'kanta.leedo@gmail.com';
+}
+
+function ensureKantaHrAccess(user: User): { user: User; upgraded: boolean } {
+  if (!isKantaAccount(user)) {
+    return { user, upgraded: false };
+  }
+  const hasFullRole = user.role === 'Super Admin';
+  const perms = user.permissions;
+  const hasFullPerms = Boolean(
+    perms &&
+    perms.canDelete === true &&
+    perms.canEdit === true &&
+    perms.canCreateRescue === true &&
+    perms.canManageHR === true &&
+    perms.canDeleteAllDemoData === true
+  );
+  if (hasFullRole && hasFullPerms) {
+    return { user, upgraded: false };
+  }
+  return {
+    upgraded: true,
+    user: {
+      ...user,
+      role: 'Super Admin',
+      permissions: {
+        ...(perms || {}),
+        canDelete: true,
+        canEdit: true,
+        canCreateRescue: true,
+        canManageHR: true,
+        canDeleteAllDemoData: true,
+      },
+    },
+  };
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children: reactChildren }) => {
   // Language state ('en' | 'bn')
   const [language, setLanguageState] = useState<Language>(() => {
@@ -281,7 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children:
       try { 
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length >= OFFICIAL_LEEDO_USERS.length) {
-          return parsed;
+          return parsed.map((u: User) => ensureKantaHrAccess(u).user);
         }
       } catch (e) { /* ignore */ }
     }
@@ -295,7 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children:
         const parsed = JSON.parse(saved);
         // If saved user was resigned, reset to default admin
         if (parsed && parsed.status !== 'Resigned / Terminated') {
-          return parsed;
+          return ensureKantaHrAccess(parsed).user;
         }
       } catch (e) { /* ignore */ }
     }
@@ -514,15 +556,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children:
       snapshot.forEach((d) => {
         const u = d.data() as User;
         if (u && u.id) {
-          firestoreUsers.push(u);
+          const normalized = ensureKantaHrAccess(u);
+          firestoreUsers.push(normalized.user);
+          if (normalized.upgraded) {
+            setDoc(doc(db, 'users', normalized.user.id), sanitizeForFirestore(normalized.user), { merge: true }).catch((e) => console.warn('Cloud Kanta HR upgrade sync:', e));
+          }
         }
       });
       const map = new Map<string, User>();
-      OFFICIAL_LEEDO_USERS.forEach(u => map.set(u.id, u));
+      OFFICIAL_LEEDO_USERS.forEach(u => map.set(u.id, ensureKantaHrAccess(u).user));
       firestoreUsers.forEach(u => map.set(u.id, u));
       const merged = Array.from(map.values());
       setUsersList(merged);
       localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(merged));
+      const kantaMerged = merged.find((u) => isKantaAccount(u));
+      if (kantaMerged) {
+        setCurrentUser((prev) => {
+          if (!isKantaAccount(prev)) return prev;
+          if (
+            prev.role === kantaMerged.role &&
+            prev.permissions?.canDelete === true &&
+            prev.permissions?.canEdit === true &&
+            prev.permissions?.canCreateRescue === true &&
+            prev.permissions?.canManageHR === true &&
+            prev.permissions?.canDeleteAllDemoData === true
+          ) {
+            return prev;
+          }
+          return { ...prev, role: kantaMerged.role, permissions: kantaMerged.permissions };
+        });
+      }
     }, (error) => {
       console.warn('Users listener:', error);
     });

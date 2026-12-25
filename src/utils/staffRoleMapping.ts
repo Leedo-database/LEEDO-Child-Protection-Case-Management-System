@@ -22,14 +22,14 @@ export const STANDARD_LEEDO_DESIGNATIONS: DesignationConfig[] = [
   },
   {
     designation: 'Director - Admin & Finance',
-    role: 'Head Office Staff',
+    role: 'Super Admin',
     department: 'Admin & Finance',
     permissions: {
       canDelete: true,
       canEdit: true,
       canCreateRescue: true,
       canManageHR: true,
-      canDeleteAllDemoData: true, // Kanta has wipe authority
+      canDeleteAllDemoData: true, // Kanta has full HR & wipe authority
     },
   },
   {
